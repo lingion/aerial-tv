@@ -294,8 +294,15 @@ object AppCatalog {
         pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(CATEGORY_APPSTORE_LAUNCHER), 0)
             .forEach { found.putIfAbsent(it.activityInfo.packageName, it.activityInfo to false) }
         for (component in UNLISTED_ENTRIES) {
-            val info = runCatching { pm.getActivityInfo(component, 0) }.getOrNull() ?: continue
+            val result = runCatching { pm.getActivityInfo(component, 0) }
+            val info = result.getOrNull()
+            if (info == null) {
+                Log.w(TAG, "DEBUG unlisted probe: $component -> null (${result.exceptionOrNull()})")
+                continue
+            }
+            Log.w(TAG, "DEBUG unlisted probe: $component -> exported=${info.exported} enabled=${info.isEnabled} appEnabled=${info.applicationInfo.enabled}")
             if (info.exported && info.isEnabled && info.applicationInfo.enabled) found.putIfAbsent(info.packageName, info to false)
+            else Log.w(TAG, "DEBUG unlisted probe: $component excluded by flags")
         }
         val stockHomes = HashSet<String>()
         // Skyworth skyT963 (1AA46_V58FP, Android 9) ships three home packages — the 芒果
