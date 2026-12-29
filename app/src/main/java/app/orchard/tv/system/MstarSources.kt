@@ -95,4 +95,26 @@ internal object MstarSources {
             DiagLog.i("mstar: switched to $source: $switched")
         }.onFailure { Log.w(TAG, "Could not switch the MStar input to $ordinal", it) }
     }
+
+    /**
+     * Temporary diagnostic: the raw getSourceList() ordinals and this device's own enum constant
+     * names, with no [BOUNDARY] filter and no [describe] mapping, to tell a board that truly
+     * never reports an HDMI ordinal from a filtering bug on our side. See ConfigReceiver
+     * --ez mstar_probe true. Remove once the HDMI-not-shown question is settled.
+     */
+    fun probe(): String {
+        return runCatching {
+            val managerClass = Class.forName(MANAGER)
+            val sourceClass = Class.forName(SOURCE_ENUM)
+            val manager = managerClass.getMethod("getInstance").invoke(null)
+            val ports = managerClass.getMethod("getSourceList").invoke(manager) as? IntArray
+            val connected = runCatching {
+                managerClass.getMethod("GetInputSourceStatus").invoke(manager) as? BooleanArray
+            }.getOrNull()
+            val constants = sourceClass.enumConstants.orEmpty().filterIsInstance<Enum<*>>()
+            val raw = ports?.joinToString(", ") { ord -> "$ord=${constants.getOrNull(ord)?.name ?: "<out of range>"}" } ?: "null"
+            val hdmiOrdinals = constants.filter { it.name.contains("HDMI") }.joinToString(", ") { "${it.ordinal}=${it.name}" }
+            "raw_ports=[$raw] connected=${connected?.toList()} enum_size=${constants.size} hdmi_in_enum=[$hdmiOrdinals]"
+        }.getOrElse { "mstar_probe failed: ${it.javaClass.simpleName} ${it.message}" }
+    }
 }

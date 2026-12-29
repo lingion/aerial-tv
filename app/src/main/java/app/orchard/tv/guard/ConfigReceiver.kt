@@ -130,6 +130,12 @@ class ConfigReceiver : BroadcastReceiver() {
             }.start()
             return
         }
+        // ... --ez mstar_probe true   (temporary: raw getSourceList() ordinals and this device's
+        //                                 own enum names, no filtering; see MstarSources.probe)
+        if (intent.getBooleanExtra("mstar_probe", false)) {
+            resultData = MstarSources.probe()
+            return
+        }
         if (intent.getBooleanExtra("clear_pin", false)) {
             AerialSettings.init(context)
             AerialSettings.choosePin(null)
