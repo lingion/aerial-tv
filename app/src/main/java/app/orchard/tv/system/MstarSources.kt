@@ -16,7 +16,10 @@ import android.util.Log
  * calls ... switched there": KKCommonManager, MStar's TvCommonManager and TvManager).
  *
  * There being no vendor page left to open afterward, [open] does the whole job itself and the
- * source's intent is never started as an Activity.
+ * source's intent is never started as an Activity. It returning true still leaves Aerial's own
+ * window in front, which hides whatever the switch should show (issue reported 2026-12-29 on the
+ * Coocaa 5S21 above: the register moved, nothing visible changed); the caller (MainActivity.open)
+ * is the one that steps Aerial's window aside afterward.
  */
 internal object MstarSources {
     private const val TAG = "AerialMstarSources"
@@ -115,36 +118,7 @@ internal object MstarSources {
             val sourceClass = Class.forName(SOURCE_ENUM)
             val source = sourceClass.enumConstants?.getOrNull(ordinal) ?: error("no input $ordinal")
             val manager = managerClass.getMethod("getInstance").invoke(null)
-            // TEMP DIAGNOSTIC: confirm whether the manager's own state actually moves, since
-            // setInputSource returns void (invoke() always reports null) and RemoteException is
-            // swallowed inside TvCommonManager, so a clean call tells us nothing on its own.
-            // Widened (2026-12-29) after the int-based getCurrentTvInputSource() read confirmed
-            // the switch WAS recorded internally (34 -> 23) with no visible picture change: also
-            // read the enum-returning getCurrentInputSource() (maybe the one that actually drives
-            // the display pipeline), the per-port input lock (getInputSourceLock), and the
-            // separate switch state machine (getSourceSwitchState), before and after.
-            val currentIntMethod = runCatching { managerClass.getMethod("getCurrentTvInputSource") }.getOrNull()
-            val currentEnumMethod = runCatching { managerClass.getMethod("getCurrentInputSource") }.getOrNull()
-            val lockMethod = runCatching { managerClass.getMethod("getInputSourceLock", Int::class.javaPrimitiveType) }.getOrNull()
-            val switchStateMethod = runCatching { managerClass.getMethod("getSourceSwitchState") }.getOrNull()
-            val identStateMethod = runCatching { managerClass.getMethod("getSourceIdentState") }.getOrNull()
-
-            fun snapshot(label: String) {
-                val intSrc = runCatching { currentIntMethod?.invoke(manager) }.getOrNull()
-                val enumSrc = runCatching { currentEnumMethod?.invoke(manager) }.getOrNull()
-                val lock = runCatching { lockMethod?.invoke(manager, ordinal) }.getOrNull()
-                val switchState = runCatching { switchStateMethod?.invoke(manager) }.getOrNull()
-                val identState = runCatching { identStateMethod?.invoke(manager) }.getOrNull()
-                DiagLog.i(
-                    "mstar: $label intSrc=$intSrc enumSrc=$enumSrc lock(ord=$ordinal)=$lock " +
-                        "switchState=$switchState identState=$identState"
-                )
-            }
-
-            snapshot("before")
             val switched = managerClass.getMethod("setInputSource", sourceClass).invoke(manager, source)
-            Thread.sleep(500)
-            snapshot("after")
             DiagLog.i("mstar: switched to $source: $switched")
         }.onFailure { Log.w(TAG, "Could not switch the MStar input to $ordinal", it) }
     }
