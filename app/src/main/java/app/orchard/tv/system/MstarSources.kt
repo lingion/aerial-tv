@@ -95,34 +95,4 @@ internal object MstarSources {
             DiagLog.i("mstar: switched to $source: $switched")
         }.onFailure { Log.w(TAG, "Could not switch the MStar input to $ordinal", it) }
     }
-
-    /**
-     * Temporary diagnostic (round 2): the full EnumInputSource name table (not just the ones
-     * containing "HDMI"), TvCommonManager's complete method list, and whichever of a handful of
-     * guessed MStar CEC/TV class names actually resolve on this board, each with its own method
-     * list. To settle what ordinals 34 and 38 (the two "connected=true" slots from round 1)
-     * really are, and whether some other class exposes HDMI where TvCommonManager does not.
-     * See ConfigReceiver --ez mstar_probe2 true. Remove once answered.
-     */
-    fun probe2(): String {
-        return runCatching {
-            val managerClass = Class.forName(MANAGER)
-            val sourceClass = Class.forName(SOURCE_ENUM)
-            val constants = sourceClass.enumConstants.orEmpty().filterIsInstance<Enum<*>>()
-            val allNames = constants.mapIndexed { i, c -> "$i=${c.name}" }.joinToString(", ")
-            val managerMethods = managerClass.methods.map { it.name }.distinct().sorted().joinToString(", ")
-            val candidates = listOf(
-                "com.mstar.android.tv.TvCecManager",
-                "com.mstar.android.tvapi.common.TvManager",
-                "com.mstar.android.tv.TvManager",
-                "com.mstar.android.tvapi.common.vo.CECConfig",
-                "com.mstar.android.tvapi.common.vo.HDMIConfig",
-                "com.mstar.android.tv.TvThirdPartyManager",
-            )
-            val extra = candidates.mapNotNull { name ->
-                runCatching { Class.forName(name) }.getOrNull()?.let { c -> "$name: [${c.methods.map { it.name }.distinct().sorted().joinToString(", ")}]" }
-            }.joinToString(" || ")
-            "all_enum_names=[$allNames] manager_methods=[$managerMethods] other_classes=[$extra]"
-        }.getOrElse { "mstar_probe2 failed: ${it.javaClass.simpleName} ${it.message}" }
-    }
 }
