@@ -115,6 +115,13 @@ class ConfigReceiver : BroadcastReceiver() {
             }
             return
         }
+        // ... --ez mstar_probe2 true   (temporary round 2: full EnumInputSource name table,
+        //                                 TvCommonManager's method list, and a few guessed
+        //                                 MStar CEC/TV class names; see MstarSources.probe2)
+        if (intent.getBooleanExtra("mstar_probe2", false)) {
+            resultData = MstarSources.probe2()
+            return
+        }
         // ... --ez droidlogic_probe true   (what Amlogic's TvControlManager says about the inputs)
         // ... --es droidlogic_source HDMI2 (switch with it; issue #1786, see DroidlogicTvControl)
         if (intent.hasExtra("droidlogic_probe") || intent.hasExtra("droidlogic_source")) {
